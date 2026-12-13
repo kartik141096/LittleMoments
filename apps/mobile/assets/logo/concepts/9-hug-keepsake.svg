@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6EFFF"/><stop offset="1" stop-color="#FFDCCF"/></linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.7"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <path id="spark" d="M0 -40 C 6 -10 10 -6 40 0 C 10 6 6 10 0 40 C -6 10 -10 6 -40 0 C -10 -6 -6 -10 0 -40 Z"/><path id="heart" d="M0 -14 C -8 -30 -34 -28 -34 -6 C -34 12 -14 24 0 36 C 14 24 34 12 34 -6 C 34 -28 8 -30 0 -14 Z"/>
+  <clipPath id="clip"><rect width="1024" height="1024" rx="230"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+  <rect width="1024" height="1024" rx="230" fill="url(#glow)"/>
+  <!-- keepsake photo floating above -->
+  <g transform="translate(640 250) rotate(10)">
+    <rect x="-90" y="-100" width="180" height="200" rx="16" fill="#FFFFFF"/>
+    <rect x="-70" y="-80" width="140" height="120" rx="8" fill="#FFC9B8"/>
+    <use href="#heart" transform="translate(0 -22) scale(1.1)" fill="#FF6F8B"/>
+  </g>
+  <use href="#spark" transform="translate(300 230) scale(0.8)" fill="#FFB547"/>
+  <!-- parent (big) hugging child (small) -->
+  <path d="M 250 1080 C 250 640 300 540 420 540 C 540 540 600 640 600 1080 Z" fill="#5B8DEF"/>
+  <circle cx="420" cy="440" r="94" fill="#FFD9C4"/>
+  <path d="M 326 432 C 326 344 386 320 428 322 C 492 326 518 374 514 426 C 478 384 408 390 368 370 C 352 396 340 414 326 432 Z" fill="#4A3A5C"/>
+  <path d="M 384 456 q 13 13 26 0" stroke="#4A3A5C" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M 436 456 q 13 13 26 0" stroke="#4A3A5C" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <ellipse cx="374" cy="490" rx="17" ry="10" fill="#FF9AA8" opacity="0.8"/><ellipse cx="476" cy="490" rx="17" ry="10" fill="#FF9AA8" opacity="0.8"/>
+  <!-- child nestled in -->
+  <path d="M 520 1080 C 520 730 556 660 630 660 C 704 660 740 730 740 1080 Z" fill="#FF7A6B"/>
+  <circle cx="626" cy="590" r="72" fill="#FFD9C4"/>
+  <path d="M 556 582 C 560 524 604 508 634 512 C 682 518 700 556 696 590 C 668 558 618 562 584 546 C 576 564 566 574 556 582 Z" fill="#7A5236"/>
+  <circle cx="640" cy="506" r="15" fill="#7A5236"/>
+  <path d="M 598 600 q 11 11 22 0" stroke="#4A3A5C" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M 642 600 q 11 11 22 0" stroke="#4A3A5C" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <ellipse cx="590" cy="628" rx="14" ry="8" fill="#FF9AA8" opacity="0.85"/><ellipse cx="670" cy="628" rx="14" ry="8" fill="#FF9AA8" opacity="0.85"/>
+  <!-- parent's arm wrapping the child -->
+  <path d="M 470 720 C 560 790 680 790 730 730" stroke="#4F7FE0" stroke-width="56" stroke-linecap="round" fill="none"/>
+  <circle cx="734" cy="726" r="28" fill="#FFD9C4"/>
+  </g>
+</svg>

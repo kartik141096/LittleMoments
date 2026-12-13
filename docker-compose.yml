@@ -1,0 +1,67 @@
+# Local development infrastructure for Little Moments.
+# Ports are chosen to avoid clashing with other local projects.
+name: little-moments
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: moments
+      POSTGRES_PASSWORD: moments_dev_password
+      POSTGRES_DB: little_moments
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moments -d little_moments"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible object storage (SeaweedFS S3 gateway). Dev credentials only.
+  # The bucket is private; the backend creates it on boot when S3_AUTO_CREATE_BUCKET=true.
+  # Bound to all interfaces so a phone on the same Wi-Fi can PUT/GET via signed URLs.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
+    ports:
+      - "8333:8333"
+    volumes:
+      - storage-data:/data
+      - ./infrastructure/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  # Local HTTPS gateway for the browser web app (voice notes need a secure page).
+  # Open https://<LAN-IP>:8443 — see infrastructure/docker/caddy/Caddyfile and docs/SETUP.md.
+  https:
+    image: caddy:2-alpine
+    environment:
+      LAN_IP: ${LAN_IP:-127.0.0.1}
+    ports:
+      - "8443:8443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./infrastructure/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - storage
+
+volumes:
+  caddy-data:
+  postgres-data:
+  redis-data:
+  storage-data:

@@ -1,0 +1,24 @@
+{
+  "name": "little-moments",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Little Moments — a private childhood memory journal",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @little-moments/shared",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "backend:dev": "npm run start:dev -w @little-moments/backend",
+    "backend:test": "npm run test -w @little-moments/backend",
+    "mobile:start": "npm run start -w @little-moments/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lan-ip": "bash scripts/set-lan-ip.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

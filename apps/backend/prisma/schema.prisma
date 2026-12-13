@@ -1,0 +1,551 @@
+// Little Moments — PostgreSQL schema
+// Binary media is NEVER stored here: only metadata and object-storage keys.
+// Soft deletion (`deletedAt`) is used for user content so nothing is lost by accident.
+// See docs/DATABASE.md for the rationale behind relations and cascade rules.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  PENDING_DELETION
+  DELETED
+}
+
+enum MemoryVisibility {
+  PRIVATE // only the child's owner (and the author, if a contributor)
+  SHARED // owner + the family members listed in MemoryShare
+}
+
+enum MediaKind {
+  PHOTO
+  VIDEO
+  AUDIO
+}
+
+enum MediaStatus {
+  PENDING // upload authorised, not yet confirmed
+  UPLOADED // confirmed & verified, awaiting processing
+  PROCESSING
+  READY
+  FAILED // processing failed (original kept, can retry)
+  REJECTED // failed verification; object deleted
+}
+
+enum FamilyRole {
+  CONTRIBUTOR
+  VIEWER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum MilestoneCategory {
+  FIRSTS
+  GROWTH
+  CELEBRATIONS
+  LEARNING
+  CUSTOM
+}
+
+enum LetterUnlockType {
+  NONE
+  DATE
+  AGE
+}
+
+enum AiJobType {
+  MEMORY_WRITER
+  TRANSCRIPTION
+  MONTHLY_RECAP
+  STORYBOOK
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  EXPIRED
+}
+
+enum NotificationType {
+  MONTHLY_REMINDER
+  BIRTHDAY
+  MILESTONE
+  LETTER_UNLOCKED
+  MEMORY_ANNIVERSARY
+  BACKUP_STATUS
+  FAMILY_INVITATION
+  SYSTEM
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String     @unique // stored lower-cased
+  passwordHash    String
+  name            String
+  avatarKey       String? // object-storage key
+  status          UserStatus @default(ACTIVE)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  sessions          Session[]
+  ownedChildren     ChildProfile[]     @relation("ChildOwner")
+  familyMemberships FamilyMember[]
+  sentInvitations   Invitation[]       @relation("InvitationSender")
+  memoriesAuthored  Memory[]           @relation("MemoryAuthor")
+  mediaUploaded     MediaAsset[]       @relation("MediaUploader")
+  lettersAuthored   Letter[]           @relation("LetterAuthor")
+  preferences       UserPreference?
+  notifications     Notification[]
+  aiJobs            AiProcessingJob[]
+  exports           DataExport[]
+  storageUsage      StorageUsage?
+
+  @@index([status])
+}
+
+// One row per device/login. Refresh tokens are opaque, stored only as SHA-256 hashes,
+// and rotated on every refresh. Reuse of a rotated token revokes the whole family.
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  familyId         String    @db.Uuid // stable across rotations of one login
+  refreshTokenHash String    @unique
+  deviceName       String?
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  lastUsedAt       DateTime  @default(now())
+  rotatedAt        DateTime? // set when this token was exchanged for a new one
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model UserPreference {
+  userId                 String   @id @db.Uuid
+  pushEnabled            Boolean  @default(false)
+  reminderFrequency      String   @default("monthly") // off | weekly | monthly
+  quietHoursStart        String?  // "21:00" local
+  quietHoursEnd          String?  // "08:00" local
+  timezone               String   @default("UTC")
+  aiEnabled              Boolean  @default(false) // explicit opt-in
+  aiConsentAt            DateTime?
+  aiTrainingConsent      Boolean  @default(false) // never used unless true
+  updatedAt              DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Children ─────────────────────────────
+
+model ChildProfile {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerId     String    @db.Uuid
+  name        String
+  nickname    String?
+  dateOfBirth DateTime  @db.Date
+  description String?
+  avatarKey   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  owner         User           @relation("ChildOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memories      Memory[]
+  media         MediaAsset[]
+  tags          Tag[]
+  albums        Album[]
+  milestones    Milestone[]
+  letters       Letter[]
+  familyMembers FamilyMember[]
+  invitations   Invitation[]
+
+  @@index([ownerId, deletedAt])
+}
+
+// ───────────────────────────── Memories ─────────────────────────────
+
+model Memory {
+  id            String           @id @default(uuid()) @db.Uuid
+  childId       String           @db.Uuid
+  authorId      String           @db.Uuid
+  title         String?
+  story         String?
+  occurredAt    DateTime         @db.Date // the day it happened (not when it was saved)
+  visibility    MemoryVisibility @default(PRIVATE)
+  locationName  String? // only when the user explicitly adds it
+  latitude      Float?
+  longitude     Float?
+  coverAssetId  String?          @db.Uuid
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  deletedAt     DateTime?
+
+  child       ChildProfile       @relation(fields: [childId], references: [id], onDelete: Restrict)
+  author      User               @relation("MemoryAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  attachments MemoryAttachment[]
+  tags        MemoryTag[]
+  albums      AlbumMemory[]
+  milestones  MilestoneMemory[]
+  shares      MemoryShare[]
+
+  @@index([childId, deletedAt, occurredAt(sort: Desc), id])
+  @@index([childId, visibility])
+  @@index([authorId])
+}
+
+// One stored file. Belongs to a child (so it survives memory edits) and is linked
+// to memories via MemoryAttachment. Deleting a memory never deletes the asset row;
+// a cleanup job purges assets with no remaining attachments after a grace period.
+model MediaAsset {
+  id            String      @id @default(uuid()) @db.Uuid
+  childId       String      @db.Uuid
+  uploaderId    String      @db.Uuid
+  kind          MediaKind
+  status        MediaStatus @default(PENDING)
+  storageKey    String      @unique
+  thumbnailKey  String?
+  previewKey    String? // e.g. video poster frame
+  mimeType      String
+  originalName  String?
+  sizeBytes     BigInt
+  width         Int?
+  height        Int?
+  durationMs    Int?
+  takenAt       DateTime?
+  checksum      String? // ETag / sha256 when available
+  failureReason String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  child       ChildProfile       @relation(fields: [childId], references: [id], onDelete: Restrict)
+  uploader    User               @relation("MediaUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  attachments MemoryAttachment[]
+  letterAttachments LetterAttachment[]
+  transcript  AudioTranscript?
+
+  @@index([childId, kind, deletedAt, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@index([uploaderId])
+}
+
+model MemoryAttachment {
+  memoryId     String   @db.Uuid
+  mediaAssetId String   @db.Uuid
+  position     Int      @default(0)
+  caption      String?
+  createdAt    DateTime @default(now())
+
+  memory     Memory     @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@id([memoryId, mediaAssetId])
+  @@index([mediaAssetId])
+}
+
+model Tag {
+  id        String   @id @default(uuid()) @db.Uuid
+  childId   String   @db.Uuid
+  name      String // display name
+  slug      String // normalised lower-case, used for uniqueness
+  createdAt DateTime @default(now())
+
+  child    ChildProfile @relation(fields: [childId], references: [id], onDelete: Cascade)
+  memories MemoryTag[]
+
+  @@unique([childId, slug])
+}
+
+model MemoryTag {
+  memoryId String @db.Uuid
+  tagId    String @db.Uuid
+
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([memoryId, tagId])
+  @@index([tagId])
+}
+
+// Which family members can see a SHARED memory.
+model MemoryShare {
+  memoryId       String   @db.Uuid
+  familyMemberId String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  memory       Memory       @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  familyMember FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+
+  @@id([memoryId, familyMemberId])
+  @@index([familyMemberId])
+}
+
+// ───────────────────────────── Albums & milestones ─────────────────────────────
+
+model Album {
+  id           String    @id @default(uuid()) @db.Uuid
+  childId      String    @db.Uuid
+  title        String
+  description  String?
+  coverAssetId String?   @db.Uuid
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  child    ChildProfile  @relation(fields: [childId], references: [id], onDelete: Restrict)
+  memories AlbumMemory[]
+  access   AlbumAccess[]
+
+  @@index([childId, deletedAt])
+}
+
+// Deleting an album removes these join rows only — never the memories.
+model AlbumMemory {
+  albumId  String   @db.Uuid
+  memoryId String   @db.Uuid
+  position Int      @default(0)
+  addedAt  DateTime @default(now())
+
+  album  Album  @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@id([albumId, memoryId])
+  @@index([memoryId])
+}
+
+model AlbumAccess {
+  albumId        String   @db.Uuid
+  familyMemberId String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  album        Album        @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  familyMember FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+
+  @@id([albumId, familyMemberId])
+}
+
+model Milestone {
+  id            String            @id @default(uuid()) @db.Uuid
+  childId       String            @db.Uuid
+  category      MilestoneCategory
+  title         String
+  description   String?
+  achievedAt    DateTime?         @db.Date // null = not yet completed
+  measurementValue Float? // for GROWTH (e.g. 72.5)
+  measurementUnit  String? // "cm", "kg"
+  coverAssetId  String?           @db.Uuid
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  deletedAt     DateTime?
+
+  child    ChildProfile      @relation(fields: [childId], references: [id], onDelete: Restrict)
+  memories MilestoneMemory[]
+
+  @@index([childId, deletedAt, achievedAt])
+}
+
+model MilestoneMemory {
+  milestoneId String @db.Uuid
+  memoryId    String @db.Uuid
+
+  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  memory    Memory    @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@id([milestoneId, memoryId])
+  @@index([memoryId])
+}
+
+// ───────────────────────────── Letters ─────────────────────────────
+
+model Letter {
+  id          String           @id @default(uuid()) @db.Uuid
+  childId     String           @db.Uuid
+  authorId    String           @db.Uuid
+  title       String
+  content     String
+  category    String?
+  writtenAt   DateTime         @db.Date
+  unlockType  LetterUnlockType @default(NONE)
+  unlockDate  DateTime?        @db.Date // resolved unlock date (for AGE it is computed from DOB)
+  unlockAge   Int?
+  sealedAt    DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+
+  child       ChildProfile       @relation(fields: [childId], references: [id], onDelete: Restrict)
+  author      User               @relation("LetterAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  attachments LetterAttachment[]
+
+  @@index([childId, deletedAt, writtenAt(sort: Desc)])
+  @@index([unlockDate])
+}
+
+model LetterAttachment {
+  letterId     String @db.Uuid
+  mediaAssetId String @db.Uuid
+  position     Int    @default(0)
+
+  letter     Letter     @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@id([letterId, mediaAssetId])
+}
+
+// ───────────────────────────── Family sharing ─────────────────────────────
+
+// Permissions are explicit booleans so the owner can tune each person.
+model FamilyMember {
+  id                  String     @id @default(uuid()) @db.Uuid
+  childId             String     @db.Uuid
+  userId              String     @db.Uuid
+  role                FamilyRole
+  relationship        String? // "Grandmother", "Uncle"…
+  canViewShared       Boolean    @default(true)
+  canUpload           Boolean    @default(false)
+  canEditOwn          Boolean    @default(false)
+  canViewAlbums       Boolean    @default(false)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  revokedAt           DateTime?
+
+  child        ChildProfile  @relation(fields: [childId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memoryShares MemoryShare[]
+  albumAccess  AlbumAccess[]
+
+  @@unique([childId, userId])
+  @@index([userId, revokedAt])
+}
+
+model Invitation {
+  id           String           @id @default(uuid()) @db.Uuid
+  childId      String           @db.Uuid
+  invitedById  String           @db.Uuid
+  email        String
+  role         FamilyRole
+  relationship String?
+  permissions  Json // snapshot of requested permission flags
+  tokenHash    String           @unique
+  status       InvitationStatus @default(PENDING)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime         @default(now())
+
+  child     ChildProfile @relation(fields: [childId], references: [id], onDelete: Cascade)
+  invitedBy User         @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([childId, status])
+  @@index([email, status])
+}
+
+// ───────────────────────────── Notifications ─────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+}
+
+// ───────────────────────────── Storage, AI, export ─────────────────────────────
+
+model StorageUsage {
+  userId      String   @id @db.Uuid
+  photoBytes  BigInt   @default(0)
+  videoBytes  BigInt   @default(0)
+  audioBytes  BigInt   @default(0)
+  otherBytes  BigInt   @default(0)
+  photoCount  Int      @default(0)
+  videoCount  Int      @default(0)
+  audioCount  Int      @default(0)
+  calculatedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AiProcessingJob {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  childId     String?   @db.Uuid
+  type        AiJobType
+  status      JobStatus @default(QUEUED)
+  provider    String?
+  input       Json? // only explicitly selected ids / text — no media bytes
+  output      Json?
+  error       String?
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model AudioTranscript {
+  id           String   @id @default(uuid()) @db.Uuid
+  mediaAssetId String   @unique @db.Uuid
+  text         String
+  language     String?
+  editedAt     DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+}
+
+model DataExport {
+  id          String       @id @default(uuid()) @db.Uuid
+  userId      String       @db.Uuid
+  status      ExportStatus @default(QUEUED)
+  storageKey  String?
+  sizeBytes   BigInt?
+  error       String?
+  expiresAt   DateTime?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}

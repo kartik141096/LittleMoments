@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "little-moments-dev",
+      "credentials": [
+        { "accessKey": "moments", "secretKey": "moments_dev_password" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

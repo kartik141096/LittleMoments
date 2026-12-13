@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7DB8FF"/>
+      <stop offset="1" stop-color="#B9A4FF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloud" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="730">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1EEFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="230" fill="url(#glow)"/>
+  <!-- little heart floating above -->
+  <path transform="translate(0,-96)" d="M512 262 C 488 228, 432 236, 432 284 C 432 322, 476 350, 512 376 C 548 350, 592 322, 592 284 C 592 236, 536 228, 512 262 Z" fill="#FF8FA3"/>
+  <!-- soft shadow -->
+  <ellipse cx="512" cy="760" rx="250" ry="26" fill="#3B2A7A" opacity="0.18"/>
+  <!-- cloud body -->
+  <g fill="url(#cloud)">
+    <circle cx="372" cy="560" r="128"/>
+    <circle cx="512" cy="500" r="168"/>
+    <circle cx="652" cy="560" r="128"/>
+    <rect x="300" y="560" width="424" height="168" rx="84"/>
+  </g>
+  <!-- sleepy eyes -->
+  <path d="M428 590 q 26 26 52 0" stroke="#3B3355" stroke-width="18" stroke-linecap="round" fill="none"/>
+  <path d="M544 590 q 26 26 52 0" stroke="#3B3355" stroke-width="18" stroke-linecap="round" fill="none"/>
+  <!-- blush -->
+  <ellipse cx="408" cy="640" rx="34" ry="20" fill="#FFB3C1" opacity="0.85"/>
+  <ellipse cx="616" cy="640" rx="34" ry="20" fill="#FFB3C1" opacity="0.85"/>
+  <!-- smile -->
+  <path d="M494 652 q 18 16 36 0" stroke="#3B3355" stroke-width="14" stroke-linecap="round" fill="none"/>
+</svg>

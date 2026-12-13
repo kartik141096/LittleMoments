@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F2A4D"/><stop offset="1" stop-color="#3B2F63"/></linearGradient>
+    <radialGradient id="bubble" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/></radialGradient>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="380" y1="330" x2="660" y2="700"><stop offset="0" stop-color="#FFB199"/><stop offset="1" stop-color="#FF6F8B"/></linearGradient>
+    <g id="hfoot"><path d="M 0 150 C -26 128 -112 70 -112 -14 C -112 -88 -44 -112 0 -62 C 44 -112 112 -88 112 -14 C 112 70 26 128 0 150 Z"/><circle cx="66" cy="-132" r="25"/><circle cx="22" cy="-152" r="20"/><circle cx="-18" cy="-154" r="17"/><circle cx="-54" cy="-142" r="14"/><circle cx="-82" cy="-120" r="11"/></g> <path id="spark" d="M0 -40 C 6 -10 10 -6 40 0 C 10 6 6 10 0 40 C -6 10 -10 6 -40 0 C -10 -6 -6 -10 0 -40 Z"/>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <!-- glass bubble holding the moment -->
+  <circle cx="512" cy="520" r="300" fill="url(#bubble)" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="6"/>
+  <path d="M 300 420 A 230 230 0 0 1 440 270" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="22" stroke-linecap="round" fill="none"/>
+  <use href="#hfoot" transform="translate(512 548) rotate(8) scale(1.2)" fill="url(#ink)"/>
+  <use href="#spark" transform="translate(800 250) scale(0.9)" fill="#FFD36E"/>
+  <use href="#spark" transform="translate(230 800) scale(0.5)" fill="#FFD36E" opacity="0.8"/>
+  <circle cx="770" cy="820" r="9" fill="#FFFFFF" opacity="0.7"/>
+  <circle cx="250" cy="230" r="7" fill="#FFFFFF" opacity="0.6"/>
+</svg>

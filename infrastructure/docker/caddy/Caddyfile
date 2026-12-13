@@ -1,0 +1,33 @@
+# Local HTTPS gateway for the browser web app (development only).
+#
+# Browsers only allow the microphone (voice notes) on secure pages, so other computers on the
+# Wi-Fi need HTTPS. Everything is served from ONE origin so a browser only has to accept the
+# local certificate once:
+#   /api/*                   → NestJS API (host:4000)
+#   /little-moments-media/*  → S3 storage (signed URLs; Host header is passed through unchanged,
+#                              which the S3 signature covers)
+#   everything else          → Expo dev server (web app + live reload), host:8081
+# Certificates come from Caddy's own local CA ("tls internal"); browsers will show a one-time warning.
+{
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+	# Browsers send no SNI when visiting an IP address; serve the LAN IP's certificate then.
+	default_sni {$LAN_IP}
+}
+
+https://{$LAN_IP}:8443, https://localhost:8443 {
+	tls internal
+
+	handle /api/* {
+		reverse_proxy host.docker.internal:4000
+	}
+
+	handle /little-moments-media/* {
+		reverse_proxy storage:8333
+	}
+
+	handle {
+		reverse_proxy host.docker.internal:8081
+	}
+}

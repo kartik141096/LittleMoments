@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4EA"/><stop offset="1" stop-color="#FFD8C6"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.32"><stop offset="0" stop-color="#FFE7A3" stop-opacity="0.9"/><stop offset="1" stop-color="#FFE7A3" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.35"/></linearGradient>
+    <path id="spark" d="M0 -40 C 6 -10 10 -6 40 0 C 10 6 6 10 0 40 C -6 10 -10 6 -40 0 C -10 -6 -6 -10 0 -40 Z"/><path id="heart" d="M0 -14 C -8 -30 -34 -28 -34 -6 C -34 12 -14 24 0 36 C 14 24 34 12 34 -6 C 34 -28 8 -30 0 -14 Z"/>
+  <clipPath id="clip"><rect width="1024" height="1024" rx="230"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+  <circle cx="512" cy="640" r="330" fill="url(#glow)"/>
+  <!-- parent -->
+  <path d="M 214 1080 C 214 600 260 470 372 470 C 484 470 520 600 520 1080 Z" fill="#5B8DEF"/>
+  <circle cx="372" cy="360" r="96" fill="#FFD9C4"/>
+  <path d="M 276 352 C 276 262 338 236 380 238 C 446 240 472 290 468 344 C 430 300 360 306 318 286 C 300 312 290 334 276 352 Z" fill="#4A3A5C"/>
+  <path d="M 336 372 q 14 14 28 0" stroke="#4A3A5C" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M 394 372 q 14 14 28 0" stroke="#4A3A5C" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <ellipse cx="326" cy="404" rx="18" ry="11" fill="#FF9AA8" opacity="0.8"/>
+  <ellipse cx="434" cy="404" rx="18" ry="11" fill="#FF9AA8" opacity="0.8"/>
+  <!-- child -->
+  <path d="M 560 1080 C 560 690 596 600 672 600 C 748 600 784 690 784 1080 Z" fill="#FF7A6B"/>
+  <circle cx="672" cy="520" r="74" fill="#FFD9C4"/>
+  <path d="M 600 512 C 604 452 650 436 680 440 C 730 446 748 486 744 520 C 716 488 664 492 630 476 C 622 494 612 504 600 512 Z" fill="#7A5236"/>
+  <circle cx="684" cy="434" r="16" fill="#7A5236"/>
+  <path d="M 644 530 q 11 11 22 0" stroke="#4A3A5C" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M 688 530 q 11 11 22 0" stroke="#4A3A5C" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <ellipse cx="636" cy="558" rx="15" ry="9" fill="#FF9AA8" opacity="0.85"/>
+  <ellipse cx="718" cy="558" rx="15" ry="9" fill="#FF9AA8" opacity="0.85"/>
+  <!-- the memory jar they hold together -->
+  <rect x="430" y="600" width="164" height="190" rx="46" fill="url(#glass)" stroke="#FFFFFF" stroke-width="8"/>
+  <rect x="452" y="574" width="120" height="36" rx="14" fill="#FFB547"/>
+  <use href="#heart" transform="translate(486 690) scale(0.9)" fill="#FF6F8B"/>
+  <use href="#spark" transform="translate(548 668) scale(0.55)" fill="#FFB547"/>
+  <use href="#heart" transform="translate(540 742) scale(0.6)" fill="#5B8DEF"/>
+  <use href="#spark" transform="translate(478 750) scale(0.35)" fill="#FFB547"/>
+  <!-- hands on the jar -->
+  <circle cx="436" cy="700" r="26" fill="#FFD9C4"/>
+  <circle cx="590" cy="716" r="22" fill="#FFD9C4"/>
+  <!-- a memory floating in -->
+  <use href="#spark" transform="translate(560 470) scale(0.7)" fill="#FFB547"/>
+  <use href="#heart" transform="translate(190 250) scale(0.7)" fill="#FF8FA3"/>
+  </g>
+</svg>
