@@ -33,7 +33,10 @@ export class S3StorageProvider implements StorageProvider {
     const base = {
       region: config.S3_REGION,
       forcePathStyle: config.S3_FORCE_PATH_STYLE,
-      credentials: { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY },
+      // Static keys when configured; otherwise the SDK's default chain (EC2 instance role, env, …).
+      ...(config.S3_ACCESS_KEY_ID && config.S3_SECRET_ACCESS_KEY
+        ? { credentials: { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY } }
+        : {}),
       // Only add checksums when an operation requires one (better compatibility with non-AWS stores
       // and keeps presigned PUTs free of checksum query parameters).
       requestChecksumCalculation: 'WHEN_REQUIRED' as const,

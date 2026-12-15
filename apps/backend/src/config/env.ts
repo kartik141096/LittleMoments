@@ -21,6 +21,12 @@ const optionalUrl = z
   .transform((v) => (v && v.trim() ? v.trim() : undefined))
   .pipe(z.string().url().optional());
 
+/** Optional string: unset, empty or whitespace-only becomes undefined. */
+const optionalString = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() ? v.trim() : undefined));
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -50,8 +56,10 @@ const EnvSchema = z.object({
   S3_PUBLIC_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default('us-east-1'),
   S3_BUCKET: z.string().min(3),
-  S3_ACCESS_KEY_ID: z.string().min(1),
-  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  // Static keys for S3. Leave BOTH empty to use the AWS default credential chain instead
+  // (on EC2: the instance's IAM role, so no long-lived keys are stored on the server).
+  S3_ACCESS_KEY_ID: optionalString,
+  S3_SECRET_ACCESS_KEY: optionalString,
   S3_FORCE_PATH_STYLE: bool,
   S3_AUTO_CREATE_BUCKET: bool,
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
@@ -64,6 +72,9 @@ const EnvSchema = z.object({
   ACCOUNT_PURGE_DELAY_DAYS: z.coerce.number().min(0).default(14),
   RATE_LIMIT_GLOBAL_PER_MIN: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_AUTH_PER_MIN: z.coerce.number().int().positive().default(10),
+}).refine((c) => !c.S3_ACCESS_KEY_ID === !c.S3_SECRET_ACCESS_KEY, {
+  message: 'set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or leave both empty to use the IAM role',
+  path: ['S3_ACCESS_KEY_ID'],
 }).transform((c) => ({ ...c, COOKIE_SECURE: c.COOKIE_SECURE ?? c.NODE_ENV === 'production' }));
 
 export type AppConfig = z.infer<typeof EnvSchema>;

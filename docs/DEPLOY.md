@@ -54,21 +54,34 @@ Don't open 5432 (Postgres) or 6379 (Redis). They're only reachable inside Docker
 4. Optional, to keep costs down: add a **Lifecycle rule** on prefix `backups/` that expires
    objects after 30 days, plus one that deletes noncurrent versions after 30 days.
 
-### 1.4 IAM user that can reach only this bucket
-IAM → Users → **Create user** (no console access) → attach this inline policy
-(replace `YOUR-BUCKET`), then **Security credentials → Create access key** ("Application running
-outside AWS"). Copy both values into `.env.production` on the server and nowhere else.
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    { "Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
-      "Resource": "arn:aws:s3:::YOUR-BUCKET" },
-    { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::YOUR-BUCKET/*" }
-  ]
-}
-```
+### 1.4 Give the server access to the bucket (IAM role, recommended)
+The server reaches S3 through an **IAM role attached to the instance**, so no access keys are
+stored on it. Leave `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` empty in `.env.production`.
+
+1. IAM → Roles → **Create role** → trusted entity **AWS service → EC2**.
+2. Skip the managed policies, name it `littlemoments-ec2`, create it, then **Add permissions →
+   Create inline policy → JSON** (replace `YOUR-BUCKET`):
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+         "Resource": "arn:aws:s3:::YOUR-BUCKET" },
+       { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+         "Resource": "arn:aws:s3:::YOUR-BUCKET/*" }
+     ]
+   }
+   ```
+3. EC2 → the instance → **Actions → Security → Modify IAM role** → choose `littlemoments-ec2`.
+4. **Let Docker containers reach the role.** Containers are one network hop further from the
+   instance metadata service, so its hop limit must be 2:
+   EC2 → the instance → **Actions → Instance settings → Modify instance metadata options** →
+   IMDSv2 **Required**, **Metadata response hop limit: 2** → Save.
+   If you skip this, the API's health check fails on storage and backups can't reach S3.
+
+**Alternative:** create an IAM *user* with the same policy and an access key ("Application running
+outside AWS"), then set **both** `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. Access keys don't
+expire, so rotate them now and then.
 
 ### 1.5 DuckDNS
 At duckdns.org, set your subdomain's IP to the Elastic IP. With an Elastic IP it never
@@ -92,7 +105,7 @@ cp .env.production.example .env.production
 chmod 600 .env.production
 openssl rand -hex 32   # paste as POSTGRES_PASSWORD
 openssl rand -hex 48   # paste as JWT_ACCESS_SECRET
-nano .env.production   # fill in DOMAIN, ACME_EMAIL, S3_*, BACKUP_S3_BUCKET
+nano .env.production   # fill in DOMAIN, ACME_EMAIL, S3_REGION, S3_BUCKET, BACKUP_S3_BUCKET
 ```
 
 Check that the server has swap (`free -h`). Building the web app needs about 2 GB of memory in
@@ -156,6 +169,6 @@ $C stop                      # stop everything (data is kept)
 | SSH times out | Your IP changed. Set the port 22 rule's source to **My IP**. |
 | Site times out | Instance stopped, DuckDNS pointing to an old IP, or ports 80/443 not open |
 | Certificate error / Caddy logs show ACME failures | DuckDNS doesn't point to this server yet, or port 80 is blocked |
-| `/api/v1/health` returns 503 | Check `$C logs api`. Usually the S3 keys or bucket name are wrong. |
+| `/api/v1/health` returns 503 | Check `$C logs api`. Usually a wrong bucket name or region, the IAM role isn't attached, or the metadata hop limit is still 1 (step 1.4). |
 | API exits at startup with "Invalid configuration" | A value in `.env.production` is missing or invalid. The log lists which. |
 | Web build killed during `expo export` | Out of memory. Check the swap with `free -h`. |

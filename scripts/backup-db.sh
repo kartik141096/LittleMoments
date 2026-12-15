@@ -36,9 +36,12 @@ echo "    Saved $FILE ($(du -h "$FILE" | cut -f1))"
 ls -1t "$BACKUP_DIR"/little_moments-*.dump 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
 
 if [[ -n "${BACKUP_S3_BUCKET:-}" ]]; then
-  docker run --rm \
-    -e AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" \
-    -e AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
+  # Static keys if configured; otherwise the AWS CLI uses the EC2 instance role.
+  CREDS=()
+  if [[ -n "${S3_ACCESS_KEY_ID:-}" ]]; then
+    CREDS=(-e AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY")
+  fi
+  docker run --rm "${CREDS[@]}" \
     -e AWS_DEFAULT_REGION="$S3_REGION" \
     -v "$BACKUP_DIR:/backup:ro" \
     amazon/aws-cli s3 cp "/backup/$(basename "$FILE")" "s3://$BACKUP_S3_BUCKET/backups/db/$(basename "$FILE")" \
