@@ -53,10 +53,11 @@ button reads its link from the env values above; a platform with no link shows "
 1. **Set the API address the build will use.** `EXPO_PUBLIC_API_URL` is baked into the build. A LAN IP
    only works on the same Wi-Fi; for anyone else it must be a public HTTPS API. EAS does not upload
    the git-ignored `.env`, so set it with `npx eas-cli@latest env:create` (or an `env` block in `eas.json`).
-   The project is linked to EAS, and the `preview` environment holds `EXPO_PUBLIC_API_URL` (currently a
-   LAN address). Because that address is plain `http://`, `app.json` enables
-   `expo-build-properties` → `android.usesCleartextTraffic`. **Remove that before any public release**
-   and point the API at HTTPS.
+   The project is linked to EAS, and the `preview` environment holds `EXPO_PUBLIC_API_URL`. Point it
+   at the production server over HTTPS (`https://<server IP>/api/v1`, see docs/DEPLOY.md). Plain
+   `http://` is blocked on Android because cleartext traffic is not enabled; to test against a LAN
+   `http://` address, temporarily add `expo-build-properties` → `android.usesCleartextTraffic: true`
+   to `app.json` and never ship that.
 2. **Android APK** (needs a free Expo account; no Android Studio):
    ```bash
    npx eas-cli@latest build --platform android --profile preview
