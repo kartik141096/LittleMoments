@@ -1,10 +1,18 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { FlatList, StyleSheet, useWindowDimensions, View, type ListViewToken } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  FlatList,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type ListViewToken,
+} from 'react-native';
 import { Button } from '@/components/Button';
 import { Illustration, type IllustrationName } from '@/components/Illustration';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
+import { CONTENT_MAX_WIDTH } from '@/hooks/useLayout';
 import { colors, radii, spacing } from '@/theme';
 
 interface Page {
@@ -42,13 +50,27 @@ const PAGES: Page[] = [
 ];
 
 export default function IntroScreen() {
-  const { width } = useWindowDimensions();
+  // Each page is exactly as wide as the list itself. On desktop web the Screen is a centred
+  // column narrower than the window, so the window width would overflow and clip the slide.
+  const { width: windowWidth } = useWindowDimensions();
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const width = measuredWidth || Math.min(windowWidth, CONTENT_MAX_WIDTH);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 0 && w !== measuredWidth) setMeasuredWidth(w);
+  };
   const [index, setIndex] = useState(0);
   const listRef = useRef<FlatList<Page>>(null);
-  const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+  // Keep the current page in view when the width changes (window resized, device rotated).
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: index * width, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-align on width changes
+  }, [width]);
+  // FlatList does not allow onViewableItemsChanged to change between renders, so keep it stable.
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems[0];
     if (first?.index != null) setIndex(first.index);
-  }).current;
+  }, []);
 
   const last = index === PAGES.length - 1;
   const next = () => {
@@ -74,6 +96,7 @@ export default function IntroScreen() {
     >
       <FlatList
         ref={listRef}
+        onLayout={onLayout}
         data={PAGES}
         keyExtractor={(p) => p.key}
         horizontal
