@@ -47,6 +47,23 @@ describe('S3StorageProvider signing host', () => {
     }
   });
 
+  it('always signs for AWS S3 when no custom endpoint is set, even behind the HTTPS gateway', async () => {
+    const aws = new S3StorageProvider({
+      ...config,
+      S3_ENDPOINT: undefined,
+      S3_PUBLIC_ENDPOINT: undefined,
+      S3_FORCE_PATH_STYLE: false,
+      S3_REGION: 'ap-south-1',
+    } as unknown as AppConfig);
+    const ctx = { webClient: true, gatewayOrigin: 'https://203.0.113.10' };
+    const awsPut = await runWithRequestContext(ctx, () =>
+      aws.presignPut('k', { contentType: 'image/jpeg', contentLength: 3, expiresInSeconds: 60 }),
+    );
+    expect(awsPut.url.startsWith('https://bucket.s3.ap-south-1.amazonaws.com/k')).toBe(true);
+    const awsGet = await runWithRequestContext(ctx, () => aws.presignGet('k', { expiresInSeconds: 60 }));
+    expect(awsGet.url.startsWith('https://bucket.s3.ap-south-1.amazonaws.com/k')).toBe(true);
+  });
+
   it('keeps internal reads on the server endpoint', async () => {
     const ctx = { webClient: true, gatewayOrigin: 'https://localhost:8443' };
     const get = await runWithRequestContext(ctx, () => provider.presignGet('k', { expiresInSeconds: 60, internal: true }));

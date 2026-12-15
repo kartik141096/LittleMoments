@@ -28,6 +28,12 @@ export class S3StorageProvider implements StorageProvider {
   private readonly gatewaySigners = new Map<string, S3Client>();
   private readonly baseConfig: ConstructorParameters<typeof S3Client>[0];
   private readonly bucket: string;
+  /**
+   * Signing for the HTTPS gateway origin only makes sense for a self-hosted store that the
+   * gateway proxies (local development: Caddy → SeaweedFS). With AWS S3 (no S3_ENDPOINT) the
+   * browser must talk to S3 itself, so links are always signed for S3.
+   */
+  private readonly gatewaySigning: boolean;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     const base = {
@@ -46,15 +52,17 @@ export class S3StorageProvider implements StorageProvider {
     this.publicClient = new S3Client({ ...base, endpoint: config.S3_PUBLIC_ENDPOINT ?? config.S3_ENDPOINT });
     this.baseConfig = base;
     this.bucket = config.S3_BUCKET;
+    this.gatewaySigning = Boolean(config.S3_ENDPOINT);
   }
 
   /**
    * The S3 signature covers the Host header, so sign with the host this client will actually
    * call: the HTTPS gateway origin the browser used (same origin as the page, so its certificate
-   * is already accepted), otherwise the public endpoint phones use.
+   * is already accepted), otherwise the public endpoint phones use. With AWS S3 there is no
+   * gateway route to storage, so always sign for S3.
    */
   private signerFor(): S3Client {
-    const origin = requestContext()?.gatewayOrigin;
+    const origin = this.gatewaySigning ? requestContext()?.gatewayOrigin : undefined;
     if (!origin) return this.publicClient;
     let signer = this.gatewaySigners.get(origin);
     if (!signer) {
