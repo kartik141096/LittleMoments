@@ -33,6 +33,18 @@
 		reverse_proxy api:4000
 	}
 
+	# Android app download (uploaded by scripts/publish-apk.sh into /opt/littlemoments/downloads).
+	# Not cached, so phones always get the newest build under the same link.
+	handle /downloads/* {
+		root * /srv-downloads
+		uri strip_prefix /downloads
+		@apk path *.apk
+		header @apk Content-Type "application/vnd.android.package-archive"
+		header @apk Content-Disposition "attachment; filename=\"little-moments.apk\""
+		header Cache-Control "no-cache"
+		file_server
+	}
+
 	# Web app: a single-page app, so unknown paths fall back to index.html.
 	handle {
 		root * /srv

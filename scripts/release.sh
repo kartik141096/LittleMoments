@@ -43,7 +43,11 @@ PLATFORM=linux/amd64
 echo "==> Building images for $PLATFORM (the first build takes 15–30 minutes, later ones are faster)"
 docker build --platform "$PLATFORM" -f infrastructure/docker/backend.Dockerfile --target runtime -t little-moments-api:latest .
 docker build --platform "$PLATFORM" -f infrastructure/docker/backend.Dockerfile --target migrate -t little-moments-migrate:latest .
-docker build --platform "$PLATFORM" -f infrastructure/docker/web.Dockerfile -t little-moments-web:latest .
+# The "Get the app" page links to the APK served by this server (scripts/publish-apk.sh uploads it).
+ANDROID_DOWNLOAD_URL="${ANDROID_DOWNLOAD_URL:-https://$SERVER_IP/downloads/little-moments.apk}"
+docker build --platform "$PLATFORM" -f infrastructure/docker/web.Dockerfile \
+  --build-arg EXPO_PUBLIC_ANDROID_DOWNLOAD_URL="$ANDROID_DOWNLOAD_URL" \
+  -t little-moments-web:latest .
 
 echo "==> Copying images to the server (a few hundred MB, compressed)"
 docker save little-moments-api:latest little-moments-migrate:latest little-moments-web:latest \
@@ -51,7 +55,7 @@ docker save little-moments-api:latest little-moments-migrate:latest little-momen
   | ssh "${SSH_OPTS[@]}" "$TARGET" 'gunzip | docker load'
 
 echo "==> Copying the compose file and server scripts"
-ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p $APP_DIR/scripts"
+ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p $APP_DIR/scripts $APP_DIR/downloads"
 scp "${SSH_OPTS[@]}" -q docker-compose.prod.yml .env.production.example "$TARGET:$APP_DIR/"
 scp "${SSH_OPTS[@]}" -q scripts/server/deploy.sh scripts/server/backup-db.sh "$TARGET:$APP_DIR/scripts/"
 

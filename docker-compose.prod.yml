@@ -108,6 +108,8 @@ services:
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+      # Android APK served at https://<PUBLIC_IP>/downloads/ (see scripts/publish-apk.sh).
+      - ./downloads:/srv-downloads:ro
     depends_on:
       - api
     logging: *logging

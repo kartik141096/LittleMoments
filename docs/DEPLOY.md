@@ -237,6 +237,7 @@ It should print `Saved …` and `Copied to s3://…/backups/db/daily/`.
 | I want to… | Run |
 |---|---|
 | Release a new version | On the Mac: `bash scripts/release.sh` (it backs up the DB first) |
+| Publish a new Android build on the website | On the Mac: `bash scripts/publish-apk.sh` (uploads the newest Expo build to `https://<STATIC_IP>/downloads/little-moments.apk`) |
 | Copy everything to my Mac (optional) | On the Mac: `bash scripts/backup-to-mac.sh` |
 | Log in to the server | `ssh -i ~/.ssh/littlemoments-lightsail.pem ubuntu@<STATIC_IP>` |
 
