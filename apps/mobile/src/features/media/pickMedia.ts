@@ -13,11 +13,25 @@ export interface PickResult {
   permissionDenied?: boolean;
 }
 
+/**
+ * Size in bytes of the file that will actually be uploaded. The upload link is signed for this
+ * exact size and the server re-checks it, so it must match the bytes sent. On Android the camera
+ * reports `fileSize` for the original capture, but the picker saves a re-compressed copy
+ * (quality < 1) at `uri`, so measure the file on disk first and only fall back to the
+ * picker's figure.
+ */
+function actualSizeOf(asset: ImagePicker.ImagePickerAsset): number {
+  if (Platform.OS === 'web') return asset.file?.size ?? asset.fileSize ?? 0;
+  const onDisk = fileSizeOf(asset.uri);
+  if (onDisk > 0) return onDisk;
+  return asset.fileSize && asset.fileSize > 0 ? asset.fileSize : 0;
+}
+
 export function assetToLocalFile(asset: ImagePicker.ImagePickerAsset): { file?: LocalMediaFile; error?: string } {
   const isVideo = asset.type === 'video' || asset.type === 'pairedVideo';
   // On the web the picker also exposes the browser File (type + size) — prefer real values.
   const mimeType = resolveMimeType({ mimeType: asset.mimeType ?? asset.file?.type, fileName: asset.fileName ?? asset.file?.name, uri: asset.uri });
-  const sizeBytes = asset.fileSize && asset.fileSize > 0 ? asset.fileSize : asset.file?.size ?? fileSizeOf(asset.uri);
+  const sizeBytes = actualSizeOf(asset);
   const expectedKind: MediaKind = isVideo ? 'VIDEO' : 'PHOTO';
   const result = validateMediaFile({ mimeType, sizeBytes, expectedKind });
   if (!result.ok) return { error: result.message };
