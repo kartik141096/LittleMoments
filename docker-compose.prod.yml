@@ -1,18 +1,18 @@
-# Production stack for Little Moments on a single server (EC2 / Lightsail).
+# Production stack for Little Moments on ONE small server (Amazon Lightsail 1 GB, Mumbai).
 #
-#   Internet ──443/80──▶ web (Caddy: HTTPS + web app) ──/api/*──▶ api (NestJS API + worker)
-#                                                                   ├─▶ postgres (data)
-#                                                                   ├─▶ redis (queues)
-#                                                                   └─▶ AWS S3 (photos, videos, voice notes)
+#   Phone / browser ──HTTPS 443──▶ web (Caddy: certificate + web app) ──/api/*──▶ api (NestJS API + worker)
+#                                                                                  ├─▶ postgres (text data)
+#                                                                                  ├─▶ redis (job queue)
+#                                                                                  └─▶ AWS S3 (photos, videos, voice notes)
 #
-# Only Caddy publishes ports. Postgres and Redis are reachable inside the Docker network only.
-# Settings and secrets come from .env.production (never committed). See docs/DEPLOY.md.
+# No domain name: the site is served at https://<PUBLIC_IP> with a free Let's Encrypt
+# IP-address certificate (valid ~6 days, renewed automatically by Caddy).
 #
-# Always run through scripts/deploy.sh, or pass the env file explicitly:
-#   docker compose -f docker-compose.prod.yml --env-file .env.production <command>
+# The server never builds anything: images are built on the Mac and copied over by
+# scripts/release.sh. Settings and secrets come from /opt/littlemoments/.env.production.
 #
 # NEVER run `docker compose down -v` here: -v deletes the database volume.
-name: little-moments-prod
+name: little-moments
 
 x-logging: &logging
   driver: json-file
@@ -24,6 +24,19 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Tuned for a 1 GB server with a single user.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=30
     environment:
       POSTGRES_USER: moments
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
@@ -40,7 +53,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    # noeviction: the job queue must never silently drop jobs.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     volumes:
       - redis-data:/data
     healthcheck:
@@ -52,10 +66,7 @@ services:
 
   # One-off job: applies pending database migrations, then exits. deploy.sh runs it before the API.
   migrate:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/backend.Dockerfile
-      target: migrate
+    image: little-moments-migrate:latest
     environment:
       DATABASE_URL: postgresql://moments:${POSTGRES_PASSWORD}@postgres:5432/little_moments
     depends_on:
@@ -66,11 +77,7 @@ services:
 
   # API and background worker in one process (WORKER_MODE=all) to keep memory use low.
   api:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/backend.Dockerfile
-      target: runtime
-    image: little-moments-backend:latest
+    image: little-moments-api:latest
     restart: unless-stopped
     env_file: .env.production
     environment:
@@ -78,9 +85,10 @@ services:
       PORT: "4000"
       WORKER_MODE: all
       TRUST_PROXY: "true"
+      NODE_OPTIONS: --max-old-space-size=384
       DATABASE_URL: postgresql://moments:${POSTGRES_PASSWORD}@postgres:5432/little_moments
       REDIS_URL: redis://redis:6379
-      CORS_ORIGINS: https://${DOMAIN}
+      CORS_ORIGINS: https://${PUBLIC_IP:?Set PUBLIC_IP in .env.production}
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,25 +96,15 @@ services:
         condition: service_healthy
     logging: *logging
 
-  # Caddy: gets and renews the Let's Encrypt certificate for DOMAIN, serves the web app,
-  # and forwards /api/* to the API.
+  # Caddy: gets and renews the HTTPS certificate, serves the web app, forwards /api/* to the API.
   web:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/web.Dockerfile
-      args:
-        DOMAIN: ${DOMAIN:?Set DOMAIN in .env.production}
-        EXPO_PUBLIC_ANDROID_DOWNLOAD_URL: ${EXPO_PUBLIC_ANDROID_DOWNLOAD_URL:-}
-        EXPO_PUBLIC_IOS_DOWNLOAD_URL: ${EXPO_PUBLIC_IOS_DOWNLOAD_URL:-}
     image: little-moments-web:latest
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env.production}
+      PUBLIC_IP: ${PUBLIC_IP}
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
     volumes:
       - caddy-data:/data
       - caddy-config:/config

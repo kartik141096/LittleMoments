@@ -6,6 +6,7 @@ coverage/
 .env.*
 !.env.example
 !.env.production.example
+!.env.release.example
 *.log
 .DS_Store
 # Expo
@@ -23,3 +24,7 @@ apps/backend/prisma/*.db
 
 # Local notes with server access details (never commit)
 ssh.txt
+
+
+# Lightsail / EC2 SSH private keys
+*.pem

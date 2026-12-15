@@ -1,15 +1,23 @@
-# Production gateway (used by docker-compose.prod.yml).
-# Caddy obtains and renews a Let's Encrypt certificate for {$DOMAIN} automatically.
-# DOMAIN must point at this server's public IP and ports 80/443 must be open, or issuance fails.
+# Production gateway (used by docker-compose.prod.yml). No domain name: the site is the
+# server's public IP. Caddy asks Let's Encrypt for an IP-address certificate, which must use
+# the "shortlived" profile (valid about 6 days); Caddy renews it automatically.
+# Needs: PUBLIC_IP = the Lightsail static IP, and ports 80 and 443 open in the Lightsail firewall.
 {
-	email {$ACME_EMAIL}
+	# Browsers send no server name (SNI) when visiting an IP address; use the IP's certificate then.
+	default_sni {$PUBLIC_IP}
 }
 
-{$DOMAIN} {
+{$PUBLIC_IP} {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+
 	encode zstd gzip
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
@@ -17,7 +25,7 @@
 		-Server
 	}
 
-	# API (photos and videos upload straight to S3 with signed URLs, so requests here stay small).
+	# API. Photos and videos upload straight to S3 with signed URLs, so requests here stay small.
 	handle /api/* {
 		request_body {
 			max_size 10MB
