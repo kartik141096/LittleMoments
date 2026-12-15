@@ -41,8 +41,10 @@ echo "==> Starting Postgres and Redis"
 echo "==> Applying database migrations"
 "${COMPOSE[@]}" --profile tools run --rm migrate
 
-echo "==> Starting the API and web gateway"
-"${COMPOSE[@]}" up -d --remove-orphans api web
+echo "==> Starting the API and web gateway on the new images"
+# --force-recreate: the images keep the same tag (latest), so always replace the containers;
+# otherwise Compose can keep running the previous image. Data lives in volumes and is kept.
+"${COMPOSE[@]}" up -d --remove-orphans --force-recreate api web
 
 echo "==> Waiting for https://${PUBLIC_IP} (the first certificate can take a minute)"
 for _ in $(seq 1 40); do
