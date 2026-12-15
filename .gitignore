@@ -5,6 +5,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.log
 .DS_Store
 # Expo
@@ -19,3 +20,6 @@ web-build/
 *.mobileprovision
 # Prisma
 apps/backend/prisma/*.db
+
+# Local notes with server access details (never commit)
+ssh.txt
